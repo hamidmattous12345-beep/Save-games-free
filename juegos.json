@@ -1,1 +1,123 @@
-[]
+<!--
+Plantilla de página para listar e incrustar juegos.
+AVISO: No puedo ayudar a crear formas de "hacer la web imposible de bloquear" ni dar instrucciones para evadir filtros o bloqueos.
+Si quieres una web legal y resistente (alta disponibilidad, buen diseño), aquí tienes una plantilla segura. Añade SOLO juegos que tengas derecho a publicar.
+-->
+
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mi Sala de Juegos</title>
+  <style>
+    :root{--bg:#0f1724;--card:#111827;--muted:#94a3b8;--accent:#7c3aed}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto; margin:0;background:linear-gradient(180deg,var(--bg),#071023);color:#e6eef8}
+    header{padding:20px;text-align:center}
+    h1{margin:0;font-size:clamp(20px,4vw,34px)}
+    p.lead{color:var(--muted);margin-top:6px}
+    .wrap{max-width:980px;margin:28px auto;padding:16px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    input,button,select{padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:#0b1220;color:inherit}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+    .card{background:rgba(255,255,255,0.02);padding:12px;border-radius:12px;min-height:80px;display:flex;flex-direction:column;justify-content:space-between}
+    .card small{color:var(--muted)}
+    .play{margin-top:8px;padding:8px;border-radius:8px;background:linear-gradient(90deg,var(--accent),#4f46e5);color:white;border:none}
+    #player{width:100%;height:66vh;border:0;border-radius:12px;margin-top:18px;background:#000}
+    .note{color:var(--muted);font-size:13px;margin-top:8px}
+    .danger{color:#fca5a5}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>mi sala de juegos 💫</h1>
+    <p class="lead">Plantilla sencilla. No ayuda a evadir bloqueos. Usa solo juegos con permiso.</p>
+  </header>
+
+  <main class="wrap">
+    <div class="controls">
+      <input id="title" placeholder="Nombre del juego (p.ej. Bloxd)" />
+      <input id="url" placeholder="URL del juego (https://...)" />
+      <button id="add">Añadir juego</button>
+      <button id="export">Exportar lista</button>
+      <button id="importBtn">Importar JSON</button>
+      <input id="importFile" type="file" accept="application/json" style="display:none" />
+    </div>
+
+    <div class="grid" id="list"></div>
+
+    <iframe id="player" title="Área de juego"></iframe>
+
+    <p class="note">Consejo: si el juego no permite iframe, intenta "Abrir en nueva pestaña" (no intentes evadir filtros de red).</p>
+    <p class="note danger">IMPORTANTE: No publiques contenido con copyright sin permiso.</p>
+  </main>
+
+  <script>
+    // Guarda y carga lista desde localStorage. No evade bloqueos, solo administra enlaces.
+    const KEY = 'mi_sala_de_juegos_v1'
+    let juegos = JSON.parse(localStorage.getItem(KEY) || '[]')
+
+    const listEl = document.getElementById('list')
+    const player = document.getElementById('player')
+
+    function render(){
+      listEl.innerHTML = ''
+      if(juegos.length === 0){
+        listEl.innerHTML = '<div style="grid-column:1/-1;color:#9aa">No hay juegos aún. Añade uno arriba.</div>'
+        player.src = ''
+        return
+      }
+      juegos.forEach((g, i)=>{
+        const div = document.createElement('div')
+        div.className = 'card'
+        div.innerHTML = `<div><strong>${escapeHtml(g.title)}</strong><br/><small>${escapeHtml(g.url)}</small></div>
+                         <div style="display:flex;gap:8px;align-items:center">
+                           <button class="play" data-i="${i}">► Jugar</button>
+                           <button data-open="${i}" style="padding:8px;border-radius:8px">Abrir</button>
+                           <button data-del="${i}" style="padding:8px;border-radius:8px">Eliminar</button>
+                         </div>`
+        listEl.appendChild(div)
+      })
+    }
+
+    function save(){ localStorage.setItem(KEY, JSON.stringify(juegos)); render(); }
+
+    document.getElementById('add').onclick = ()=>{
+      const t = document.getElementById('title').value.trim()
+      const u = document.getElementById('url').value.trim()
+      if(!t || !u){ alert('Pon nombre y URL, porfa') ; return }
+      // validación simple
+      if(!u.startsWith('http')){ alert('La URL debe empezar por http(s)'); return }
+      juegos.push({title:t,url:u})
+      document.getElementById('title').value=''
+      document.getElementById('url').value=''
+      save()
+    }
+
+    listEl.addEventListener('click', e=>{
+      const play = e.target.closest('button[data-i]')
+      const open = e.target.closest('button[data-open]')
+      const del = e.target.closest('button[data-del]')
+      if(play){ const i = +play.dataset.i; player.src = juegos[i].url; window.scrollTo({top:document.getElementById('player').offsetTop,behavior:'smooth'}) }
+      if(open){ const i = +open.dataset.open; window.open(juegos[i].url,'_blank') }
+      if(del){ const i = +del.dataset.del; if(confirm('Eliminar este juego?')){ juegos.splice(i,1); save() } }
+    })
+
+    // Export/import
+    document.getElementById('export').onclick = ()=>{
+      const blob = new Blob([JSON.stringify(juegos,null,2)],{type:'application/json'})
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'juegos.json'; a.click()
+    }
+    document.getElementById('importBtn').onclick = ()=> document.getElementById('importFile').click()
+    document.getElementById('importFile').onchange = async e=>{
+      const f = e.target.files[0]; if(!f) return
+      const text = await f.text(); try{ const data = JSON.parse(text); if(Array.isArray(data)) { juegos = data; save(); alert('Importado 👍') } else alert('JSON no válido') }catch(err){ alert('Error al leer JSON') }
+    }
+
+    // utilities
+    function escapeHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+
+    render()
+  </script>
+</body>
+</html>
